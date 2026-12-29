@@ -1,0 +1,13 @@
+CREATE TABLE IF NOT EXISTS people (uid text PRIMARY KEY, name text NOT NULL, role text NOT NULL);
+CREATE TABLE IF NOT EXISTS posts (id BIGSERIAL PRIMARY KEY, uid text NOT NULL, kind text NOT NULL, day text NOT NULL DEFAULT '', title text NOT NULL, body text NOT NULL, reply text, photos jsonb NOT NULL DEFAULT '[]'::jsonb, subject text NOT NULL DEFAULT '其他', pin integer NOT NULL DEFAULT 0, removed integer NOT NULL DEFAULT 0, transcript text NOT NULL DEFAULT '');
+CREATE TABLE IF NOT EXISTS accounts (name text PRIMARY KEY, uid text NOT NULL UNIQUE, salt text NOT NULL, hash text NOT NULL, fails integer NOT NULL DEFAULT 0, until bigint NOT NULL DEFAULT 0);
+CREATE TABLE IF NOT EXISTS quota (slot text PRIMARY KEY, n integer NOT NULL);
+CREATE TABLE IF NOT EXISTS sessions (token text PRIMARY KEY, uid text NOT NULL, expires bigint NOT NULL);
+CREATE TABLE IF NOT EXISTS invites (id integer PRIMARY KEY, code text NOT NULL);
+CREATE TABLE IF NOT EXISTS audit (id BIGSERIAL PRIMARY KEY, event text NOT NULL, at bigint NOT NULL);
+CREATE TABLE IF NOT EXISTS counters (key text PRIMARY KEY, n integer NOT NULL DEFAULT 0);
+CREATE TABLE IF NOT EXISTS requests (uid text PRIMARY KEY, at bigint NOT NULL);
+CREATE TABLE IF NOT EXISTS calls (id BIGSERIAL PRIMARY KEY, at bigint NOT NULL, model text NOT NULL, kind text NOT NULL, status text NOT NULL, input integer, output integer);
+CREATE INDEX IF NOT EXISTS posts_kind_day_idx ON posts(kind, day, id DESC);
+CREATE INDEX IF NOT EXISTS sessions_uid_idx ON sessions(uid);
+CREATE INDEX IF NOT EXISTS calls_id_idx ON calls(id DESC);
