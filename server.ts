@@ -27,5 +27,6 @@ createServer(async(req,res)=>{
  for(const key of ['content-type','cookie','x-class'])if(req.headers[key])headers.set(key,String(req.headers[key]))
  const response=await handler(new Request(url,{method,headers,body:n?Buffer.concat(chunks):undefined}))
  res.writeHead(response.status,Object.fromEntries(response.headers));res.end(Buffer.from(await response.arrayBuffer()))
- }catch{res.writeHead(500,{'Content-Type':'application/json'});res.end('{"error":"服务暂不可用"}')}
+ }catch(e:any){console.error("Request failed",req.method,req.url?.split("?")[0],e.code||e.name);res.writeHead(500,{'Content-Type':'application/json'});res.end('{"error":"服务暂不可用"}')}
 }).listen(Number(process.env.PORT||8080),'0.0.0.0')
+
