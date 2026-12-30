@@ -1,44 +1,16 @@
-# 高一七班班级事务办公室平台 · PostgreSQL 云端部署版
+# 七班平台修复版
 
-本版本保留 Node.js 后端、账号权限、多人共享数据、文件上传与下载等功能。数据库使用托管 PostgreSQL，通过 `DATABASE_URL` 连接；应用启动时自动创建所需表和索引，并安全地初始化班级邀请码。上传文件保存在 `DATA_DIR/uploads`，云平台必须为该目录挂载持久化磁盘。
+基于 e2b71eb。保留原帽子云 Web 应用、原 PostgreSQL 和运行环境变量。不要创建空数据库或重置账号。此代码包不包含密码、密钥或线上数据，不能当作数据库备份。
 
-## 云端部署
+## 更新已有项目
 
-- Node.js 22 或更新版本。
-- 托管 PostgreSQL 数据库，复制服务商提供的连接串。
-- 将本项目 ZIP 上传至支持 Node.js 服务的云平台，或连接 Git 仓库。也可使用仓库内 Dockerfile 构建容器。
-- 安装命令：`npm install`
-- Docker 部署：使用仓库根目录 Dockerfile，容器会自动安装依赖并执行构建。
-- 构建命令：`npm run build`
-- 启动命令：`npm start`
-- 健康检查可访问 `/`。服务监听 `0.0.0.0:$PORT`。
+1. 更新前备份现有 PostgreSQL 数据库及 DATA_DIR/uploads（默认 data/uploads）。核对账号及成员数量。原容器重建后，未持久化的旧文件可能无法恢复。
+2. 保留原 DATABASE_URL、SETUP_CODE、DASHSCOPE_API_KEY 和原环境文件。按原项目运行 npm install && npm run build，使用原启动命令 node --env-file=/app/.env server.mjs。使用 Node 22 或更高版本。
+3. 新增迁移 0002_attachments.sql 只创建附件表。新文件与帖子在同一数据库事务中写入。旧文件仍按原目录读取。替换附件不会自动清理老文件，请留意数据库容量。
+4. 确认原账号能登录，账号数未下降。如页面出现首次初始化提示，先停止操作并核对 DATABASE_URL。不要重新初始化。
+5. 在成员管理中测试通义。旧的模型选项 38 映射到 qwen-plus，37 映射到 qwen-flash。作业编辑中可按张选择 qwen3-vl-plus 识别，手动核对后保存。只发送允许上传到百炼的内容，服务可能计费。
+6. 用测试记录验证上传、下载、替换、删除和恢复。如需回退，请保留原库及新增表，不要删除迁移记录。旧代码不能直接读取新表内附件。
 
-## 必填环境变量
+## 本地验证
 
-| 变量 | 说明 |
-|---|---|
-| `DATABASE_URL` | PostgreSQL 连接串，例如 `postgresql://用户:密码@主机:5432/库名?sslmode=require` |
-| `SETUP_CODE` | 至少 24 字符随机初始化码；首次创建总管理员时使用，建立后请妥善保管 |
-
-可选环境变量：`DASHSCOPE_API_KEY`（启用 AI 功能）、`DATA_DIR`（上传文件持久化目录，默认 `./data`）、`PGSSL=true`（仅当服务商要求 TLS 且连接串未包含 sslmode 时使用）、`PGPOOL_MAX`（连接池上限）。`PORT` 由云平台自动注入，无需自行设置。
-
-## 数据与安全
-
-- PostgreSQL 表会在每次启动时通过 `CREATE TABLE IF NOT EXISTS` 自动初始化，无需手动导入 SQL。
-- 数据库保存账号、角色、帖子、公告、日程、邀请码、会话和审计记录。
-- 上传的文件不在 PostgreSQL 内，而在 `DATA_DIR/uploads`；必须配置持久化磁盘，否则实例重建后文件会丢失。
-- 不要将 `.env`、`DATABASE_URL`、`SETUP_CODE` 或 API 密钥提交到公开仓库。
-- 必须启用 HTTPS。首次设置总管理员后，初始化码不再用于日常登录。
-- 旧版 SQLite 数据不会自动迁移；此包从空 PostgreSQL 数据库初始化。
-
-## 本地运行
-
-```bash
-npm install
-cp .env.example .env
-# 编辑 .env，填入 DATABASE_URL 和 SETUP_CODE
-npm run build
-npm start
-```
-
-然后访问 `http://localhost:8080`。生产环境请使用云平台提供的 HTTPS 域名。
+运行 npm run build。隔离测试使用 PGlite 模拟 PostgreSQL 连接，模型返回值使用模拟数据。测试覆盖建号、注册、角色、登录、文件和图片读写、编辑、回收站恢复、公告、日程、咨询、意见、站内问答、AI 计次和权限拒绝。没有通过这些测试验证生产密钥、网关限制或实际模型效果。

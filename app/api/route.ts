@@ -20,7 +20,7 @@ export async function POST(req:Request){
  if(q.action==='maintenance'&&root)await sql("INSERT INTO counters(key,n) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET n=EXCLUDED.n",'maintenance',q.enabled?1:0).run()
  const maintenance=!!await sql('SELECT n FROM counters WHERE key=?','maintenance').first('n')
  if(maintenance&&!root)return Response.json({role,maintenance,posts:[],people:[]})
- if(q.action==='visit'&&role!=='待审核'){await sql("INSERT INTO counters VALUES(?,1) ON CONFLICT(key) DO UPDATE SET n=n+1",'visits').run();return Response.json({ok:true})}
+ if(q.action==='visit'&&role!=='待审核'){await sql("INSERT INTO counters VALUES(?,1) ON CONFLICT(key) DO UPDATE SET n=counters.n+1",'visits').run();return Response.json({ok:true})}
  if(root&&q.action==='dismiss')await sql('DELETE FROM requests WHERE uid=?',q.uid).run()
  const valid=(s:string,n:number)=>typeof s==='string'&&s.trim()&&s.length<=n
  if(q.action==='role'){
@@ -38,7 +38,8 @@ export async function POST(req:Request){
  const rows=(await sql('SELECT id,at,model,kind,status,input,output FROM calls WHERE id<? ORDER BY id DESC LIMIT 21',before).all()).results
  return Response.json({items:rows.slice(0,20),more:rows.length>20,left:await remaining()},{headers:{'Cache-Control':'no-store'}})
  }
- if(q.action==='testAI'||q.action==='cloud'||q.action==='switchAI')return cloud(q,u)
+ if(q.action==='vision'&&!write)return deny()
+ if(q.action==='vision'||q.action==='testAI'||q.action==='cloud'||q.action==='switchAI')return cloud(q,u)
  if(q.action==='ask'&&valid(q.question,400))return Response.json(await ask(q.question,uid,q.context))
  if(q.action==='add'){
  if(!(q.kind==='意见'||q.kind==='日程'&&admin||q.kind==='咨询'||q.kind==='作业'&&write||q.kind==='公告'&&admin)||!valid(q.title,60)||!valid(q.body,3000)||!/^\d{4}-\d\d-\d\d$/.test(q.day))return deny()
@@ -50,16 +51,17 @@ export async function POST(req:Request){
  const post=await sql('SELECT * FROM posts WHERE id=? AND removed=0',q.id).first<any>()
  if(!post||!(admin||write&&post.uid===uid)||!['作业','公告','资料','日程'].includes(post.kind))return deny()
  if(post.kind==='资料'){
- if(!subjects.includes(q.subject))return deny()
- await sql('UPDATE posts SET subject=? WHERE id=?',q.subject,q.id).run()
+ if(!subjects.includes(q.subject)||!valid(q.title,255)||/[\\/\r\n]/.test(q.title)||q.title.split('.').pop()!==post.title.split('.').pop())return deny()
+ await sql('UPDATE posts SET subject=?,title=? WHERE id=? AND removed=0',q.subject,q.title.trim(),q.id).run()
  }else{
  if(!valid(q.title,60)||typeof q.body!=='string'||q.body.length>3000||!/^\d{4}-\d\d-\d\d$/.test(q.day))return deny()
  await sql('UPDATE posts SET title=?,body=?,transcript=?,day=? WHERE id=?',q.title,q.body,post.kind==='作业'?String(q.transcript||'').slice(0,24000):'',post.kind==='公告'?post.day:q.day,q.id).run()
  }
  }
- if(q.action==='delete')await sql("UPDATE posts SET removed=? WHERE id=? AND (uid=? OR ?=1)",Date.now(),q.id,uid,+admin).run()
+ if(q.action==='delete')await sql("UPDATE posts SET removed=? WHERE id=? AND (uid=? OR ?=1)",1,q.id,uid,+admin).run()
  if(q.action==='reply'&&admin&&valid(q.reply,3000))await sql("UPDATE posts SET reply=? WHERE id=? AND kind='咨询'",q.reply,q.id).run()
  const posts=(await sql(`SELECT p.id,kind,title,body,day,subject,pin,transcript,jsonb_array_length(photos) AS count,CASE WHEN kind='咨询' THEN reply END AS reply,p.uid=? AS mine,CASE WHEN kind='意见' THEN '匿名' ELSE a.name END AS author FROM posts p LEFT JOIN people a ON p.uid=a.uid WHERE removed=0 AND (kind!='咨询' OR p.uid=? OR ?=1) AND (kind!='意见' OR ?=1) ORDER BY pin DESC,p.id DESC`,uid,uid,+admin,+admin).all()).results
  const extra=root?{trash:(await env.DB!.prepare("SELECT id,title,kind,day FROM posts WHERE removed>0 ORDER BY removed DESC").all()).results,stats:(await env.DB!.prepare("SELECT * FROM counters").all()).results,requests:(await env.DB!.prepare('SELECT r.uid,p.name FROM requests r JOIN people p ON r.uid=p.uid').all()).results}:{}
  return Response.json({...extra,maintenance,role,name:u.name,ai:await enabled(),cloudSetup:root?{ready:!!key(),model:await activeModel(),remaining:await remaining()}:undefined,posts,audit:root?(await env.DB!.prepare('SELECT * FROM audit ORDER BY id DESC LIMIT 30').all()).results:[],invite:root?await env.DB!.prepare('SELECT code FROM invites WHERE id=1').first('code'):undefined,people:root?(await env.DB!.prepare("SELECT p.uid,p.name,p.role FROM people p JOIN accounts a ON p.uid=a.uid WHERE role!='总管理员'").all()).results:[]})
 }
+

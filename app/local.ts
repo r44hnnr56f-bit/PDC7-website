@@ -1,11 +1,11 @@
 import { Pool, PoolClient, QueryResult } from 'pg'
-import { mkdir, readdir, readFile } from 'node:fs/promises'
+import { readdir, readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
-import { writeFile, unlink } from 'node:fs/promises'
+
 
 if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL is required')
 const dir = resolve(process.env.DATA_DIR || './data')
-await mkdir(dir + '/uploads', { recursive: true, mode: 0o700 })
+
 const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
   max: Number(process.env.PGPOOL_MAX || 10),
@@ -26,12 +26,14 @@ function prepare(source: string, params: unknown[] = []) {
     all: async () => ({ results: (await pool.query(text, params)).rows })
   }
 }
-async function batch(list: ReturnType<typeof prepare>[]) {
+async function batch(list: ReturnType<typeof prepare>[], requireChange=false) {
   const client: PoolClient = await pool.connect()
   try {
     await client.query('BEGIN')
     const out: QueryResult[] = []
-    for (const item of list) { const q = item.__query; out.push(await client.query(q.text, q.params)) }
+    for (const item of list) { const q = item.__query; const result=await client.query(q.text,q.params)
+      if(requireChange&&!result.rowCount)throw Error('No matching record')
+      out.push(result) }
     await client.query('COMMIT')
     return out
   } catch (e) { await client.query('ROLLBACK'); throw e }
@@ -58,8 +60,11 @@ export const env = {
   DB: { prepare, batch },
   DASHSCOPE_API_KEY: process.env.DASHSCOPE_API_KEY,
   BUCKET: {
-    put: (k: string, data: Uint8Array) => writeFile(file(k), data, { flag: 'wx', mode: 0o600 }),
-    get: async (k: string) => { try { return { body: await readFile(file(k)) } } catch { return null } },
-    delete: (keys: string | string[]) => Promise.all([keys].flat().map(k => unlink(file(k)).catch(() => {})))
+    get: async (k: string) => {
+      const path=file(k)
+      const row=(await pool.query('SELECT payload FROM pdc7_attachments WHERE file_key=$1',[k])).rows[0]
+      if(row)return {body:row.payload}
+      try{return {body:await readFile(path)}}catch(e:any){if(e.code==='ENOENT')return null;throw e}
+    }
   }
 }
