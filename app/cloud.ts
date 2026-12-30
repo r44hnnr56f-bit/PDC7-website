@@ -1,7 +1,7 @@
 import {env} from './local'
 import {sql} from './auth'
 import {key,today} from './ask'
-export const activeModel=async()=>await sql('SELECT n FROM counters WHERE key=?','ai-model').first('n')===37?'qwen-flash':'qwen-plus'
+export const activeModel=async()=>await sql('SELECT n FROM counters WHERE key=?','ai-model').first('n')===37?'qwen-plus':'qwen3.8-flash'
 const month=()=> 'ai-month-'+today().slice(0,7)
 export const enabled=async()=>!!key()&&!!await sql('SELECT n FROM counters WHERE key=?','ai-enabled').first('n')
 export const remaining=async()=>Math.max(0,1500-Number(await sql('SELECT n FROM quota WHERE slot=?',month()).first('n')||0))
@@ -10,14 +10,14 @@ export async function cloud(q:Record<string,string>,u:{uid:string,role:string}){
  const root=u.role==='总管理员'
  if(q.action==='switchAI'){
  if(!root||!key())return error('仅总管理员可在配置密钥后开启。')
- if(q.enabled)await sql('INSERT INTO counters(key,n) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET n=EXCLUDED.n','ai-model',q.model==='qwen-flash'?37:38).run()
+ if(q.enabled)await sql('INSERT INTO counters(key,n) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET n=EXCLUDED.n','ai-model',q.model==='qwen-plus'?37:38).run()
  await sql('INSERT INTO counters(key,n) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET n=EXCLUDED.n','ai-enabled',q.enabled?1:0).run()
  return Response.json({done:true})
  }
  const test=q.action==='testAI'
  if(test&&(!root||!key()))return error('仅总管理员可以测试已配置的密钥。')
  const vision=q.action==='vision'
- const model=vision?'qwen3-vl-plus':test?(q.model==='qwen-flash'?'qwen-flash':'qwen-plus'):await activeModel()
+ const model=vision?'qwen3.8-flash':test?(q.model==='qwen-plus'?'qwen-plus':'qwen3.8-flash'):await activeModel()
  if(!test&&!await enabled())return error('云端模型未开启。站内查询可继续使用。')
  let image=''
  if(vision){

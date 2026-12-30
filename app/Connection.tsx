@@ -1,7 +1,7 @@
 'use client'
 import {useState} from 'react'
 export function Connection({page,ai,run}:any){
- const [model,pick]=useState(page.model||'qwen-plus'),[action,choose]=useState(''),[busy,wait]=useState(false),[message,status]=useState(''),[left,count]=useState(page.remaining)
+ const [model,pick]=useState(page.model||'qwen3.8-flash'),[action,choose]=useState(''),[busy,wait]=useState(false),[message,status]=useState(''),[left,count]=useState(page.remaining)
  const selected=ai?page.model:model
  function start(a:string){choose(a);status('')}
  async function confirmAction(){
@@ -24,7 +24,7 @@ export function Connection({page,ai,run}:any){
  finally{clearTimeout(timer);wait(false)}
  }
  return <details className="guide"><summary>千问管理 · {ai?'已开启':page.ready?'已配置，未开启':'未配置密钥'}</summary>
- <label className="field">模型 <select value={selected} disabled={ai||busy} onChange={e=>{pick(e.target.value);start('')}}><option value="qwen-plus">Qwen Plus</option><option value="qwen-flash">Qwen Flash</option></select></label>
+ <label className="field">模型 <select value={selected} disabled={ai||busy} onChange={e=>{pick(e.target.value);start('')}}><option value="qwen3.8-flash">Qwen3.8-Flash</option><option value="qwen-plus">Qwen Plus</option></select></label>
  {ai&&<p>关闭云端后可更换模型。</p>}
  {page.ready?<><div className="chips"><button type="button" disabled={busy||!!action} onClick={()=>start('testAI')}>测试连接</button>
  <button type="button" disabled={busy||!!action} onClick={()=>start('switchAI')}>{ai?'关闭云端 AI':'开启云端 AI'}</button></div>
