@@ -1,7 +1,7 @@
 'use client'
 import {useState} from 'react'
 export function Connection({page,ai,run}:any){
- const [model,pick]=useState(page.model||'qwen3.8-flash'),[action,choose]=useState(''),[busy,wait]=useState(false),[message,status]=useState(''),[left,count]=useState(page.remaining)
+ const [model,pick]=useState(page.model||'qwen-plus'),[action,choose]=useState(''),[busy,wait]=useState(false),[message,status]=useState(''),[left,count]=useState(page.remaining)
  const selected=ai?page.model:model
  function start(a:string){choose(a);status('')}
  async function confirmAction(){
@@ -24,7 +24,7 @@ export function Connection({page,ai,run}:any){
  finally{clearTimeout(timer);wait(false)}
  }
  return <details className="guide"><summary>千问管理 · {ai?'已开启':page.ready?'已配置，未开启':'未配置密钥'}</summary>
- <label className="field">模型 <select value={selected} disabled={ai||busy} onChange={e=>{pick(e.target.value);start('')}}><option value="qwen3.8-flash">Qwen3.8-Flash</option><option value="qwen3.7-flash">Qwen3.7-Flash</option></select></label>
+ <label className="field">模型 <select value={selected} disabled={ai||busy} onChange={e=>{pick(e.target.value);start('')}}><option value="qwen-plus">Qwen Plus</option><option value="qwen-flash">Qwen Flash</option></select></label>
  {ai&&<p>关闭云端后可更换模型。</p>}
  {page.ready?<><div className="chips"><button type="button" disabled={busy||!!action} onClick={()=>start('testAI')}>测试连接</button>
  <button type="button" disabled={busy||!!action} onClick={()=>start('switchAI')}>{ai?'关闭云端 AI':'开启云端 AI'}</button></div>
@@ -58,3 +58,4 @@ function History({count}:{count:(n:number)=>void}){
  <details><summary>阿里云用量与充值</summary><p>下方入口需要登录阿里云。本站次数与免费 Token、人民币余额分别计算。</p>
  {Object.entries({'剩余免费额度':'https://bailian.console.aliyun.com/cn-beijing/costing-balance/free-quota','模型用量':'https://bailian.console.aliyun.com/cn-beijing/costing-balance/usage-statistics','资金账户与可用额度':'https://billing-cost.console.aliyun.com/fortune/billing-account','阿里云充值':'https://billing-cost.console.aliyun.com/fortune/fund-management/recharge'}).map(([name,url])=><p key={name}><a href={url} target="_blank" rel="noreferrer">{name} ↗</a></p>)}</details></>
 }
+
